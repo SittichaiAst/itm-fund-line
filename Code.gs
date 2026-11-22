@@ -288,30 +288,97 @@ function apiCheckUser(body) {
   };
 }
 
-/** Lookup by member_id only — does not return the full unbound roster. */
+/**
+ * Lookup by exact member_id, or by name tokens in full_name.
+ * Returns only unbound matches, capped so a short query cannot dump the roster.
+ */
 function apiLookupMember(body) {
   authenticateLineUser_(body);
-  var memberId = String(body.member_id || '').trim();
-  if (!memberId) {
-    throw new Error('กรุณากรอกรหัสนักศึกษา');
+  var query = String(body.query || body.member_id || '').trim();
+  if (!query) {
+    throw new Error('กรุณากรอกรหัสนักศึกษา หรือชื่อ-นามสกุล');
   }
 
-  var member = findMemberByMemberId_(memberId);
-  if (!member) {
-    throw new Error('ไม่พบรหัสนักศึกษานี้');
+  var byId = findMemberByMemberId_(query);
+  if (byId) {
+    if (byId.line_user_id) {
+      throw new Error('รหัสนี้ถูกผูกบัญชีไปแล้ว');
+    }
+    return {
+      status: 'ok',
+      members: [lookupMemberView_(byId)]
+    };
   }
-  if (member.line_user_id) {
-    throw new Error('รหัสนี้ถูกผูกบัญชีไปแล้ว');
+
+  var normalizedQuery = normalizeNameQuery_(query);
+  if (normalizedQuery.replace(/ /g, '').length < 2) {
+    throw new Error('พิมพ์ชื่อหรือนามสกุลอย่างน้อย 2 ตัวอักษร');
+  }
+
+  var sheet = getMembersSheet_();
+  var data = sheet.getDataRange().getValues();
+  var unbound = [];
+  var boundCount = 0;
+  for (var i = 1; i < data.length; i++) {
+    var member = memberFromRow_(data[i], i + 1);
+    if (!member.member_id) {
+      continue;
+    }
+    if (!nameMatchesQuery_(member.full_name, normalizedQuery)) {
+      continue;
+    }
+    if (member.line_user_id) {
+      boundCount++;
+      continue;
+    }
+    unbound.push(lookupMemberView_(member));
+    if (unbound.length > 20) {
+      throw new Error('พบหลายคนเกินไป กรุณาพิมพ์ชื่อหรือนามสกุลให้เฉพาะมากขึ้น');
+    }
+  }
+
+  if (!unbound.length) {
+    if (boundCount) {
+      throw new Error('รายชื่อที่ตรงกันถูกผูกบัญชีไปแล้ว');
+    }
+    throw new Error('ไม่พบรหัสนักศึกษาหรือชื่อนี้');
   }
 
   return {
     status: 'ok',
-    member: {
-      member_id: member.member_id,
-      full_name: member.full_name,
-      nickname: member.nickname
-    }
+    members: unbound
   };
+}
+
+function lookupMemberView_(member) {
+  return {
+    member_id: member.member_id,
+    full_name: member.full_name,
+    nickname: member.nickname
+  };
+}
+
+function normalizeNameQuery_(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[-–—]/g, ' ')
+    .replace(/[\s\u00A0]+/g, ' ')
+    .trim();
+}
+
+function nameMatchesQuery_(fullName, normalizedQuery) {
+  var name = normalizeNameQuery_(fullName);
+  if (!name || !normalizedQuery) {
+    return false;
+  }
+  var tokens = normalizedQuery.split(' ');
+  for (var i = 0; i < tokens.length; i++) {
+    if (tokens[i] && name.indexOf(tokens[i]) === -1) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function apiBindUser(body) {

@@ -101,6 +101,21 @@
       box-shadow: 0 0 0 3px #e8c36a33;
     }
     .input:disabled { opacity: 0.65; }
+    .bind-result {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border-radius: 0.75rem;
+      border: 1px solid var(--line);
+      background: #0b173366;
+      color: var(--cream);
+      padding: 0.75rem 0.85rem;
+      cursor: pointer;
+    }
+    .bind-result.is-selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px #e8c36a33;
+    }
     input[type="datetime-local"],
     input[type="number"],
     input[type="file"] {
@@ -264,10 +279,11 @@
       </div>
       <div class="panel space-y-3">
         <div>
-          <label class="label" for="member-id-input">รหัสนักศึกษา</label>
-          <input id="member-id-input" class="input" type="text" inputmode="text" autocomplete="off" placeholder="กรอกรหัสนักศึกษาของตนเอง" />
+          <label class="label" for="member-id-input">รหัสนักศึกษา หรือชื่อ-นามสกุล</label>
+          <input id="member-id-input" class="input" type="text" inputmode="text" autocomplete="off" placeholder="กรอกรหัสนักศึกษา หรือชื่อ-นามสกุล" />
         </div>
-        <button id="btn-lookup" class="btn btn-ghost" type="button">ตรวจสอบรหัส</button>
+        <button id="btn-lookup" class="btn btn-ghost" type="button">ตรวจสอบ</button>
+        <div id="bind-results" class="hidden space-y-2"></div>
         <div id="bind-confirm" class="hidden rounded-xl border p-3 space-y-1" style="border-color:var(--line)">
           <p class="text-sm" style="color:var(--muted)">ยืนยันว่าเป็นคุณ</p>
           <p class="font-semibold" id="bind-confirm-name">—</p>
@@ -545,6 +561,51 @@
       state.lookupMember = null;
       $('btn-bind').disabled = true;
       $('bind-confirm').classList.add('hidden');
+      var results = $('bind-results');
+      results.classList.add('hidden');
+      results.innerHTML = '';
+    }
+
+    function memberDisplayName(member) {
+      return member.full_name + (member.nickname ? ' (' + member.nickname + ')' : '');
+    }
+
+    function selectBindMember(member) {
+      state.lookupMember = member;
+      state.selectedMemberId = member.member_id;
+      $('bind-confirm-name').textContent = memberDisplayName(member);
+      $('bind-confirm-id').textContent = 'รหัส ' + member.member_id;
+      $('bind-confirm').classList.remove('hidden');
+      $('btn-bind').disabled = false;
+    }
+
+    function renderBindChoices(members) {
+      var box = $('bind-results');
+      box.innerHTML = '';
+      members.forEach(function (member) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bind-result';
+        var name = document.createElement('span');
+        name.className = 'font-semibold';
+        name.textContent = memberDisplayName(member);
+        var idLine = document.createElement('span');
+        idLine.className = 'block text-sm';
+        idLine.style.color = 'var(--muted)';
+        idLine.textContent = 'รหัส ' + member.member_id;
+        btn.appendChild(name);
+        btn.appendChild(idLine);
+        btn.onclick = function () {
+          var all = box.querySelectorAll('.bind-result');
+          for (var i = 0; i < all.length; i++) {
+            all[i].classList.remove('is-selected');
+          }
+          btn.classList.add('is-selected');
+          selectBindMember(member);
+        };
+        box.appendChild(btn);
+      });
+      box.classList.remove('hidden');
     }
 
     function renderBind() {
@@ -560,27 +621,29 @@
       };
 
       $('btn-lookup').onclick = async function () {
-        var memberId = $('member-id-input').value.trim();
-        if (!memberId) {
-          toast('กรอกรหัสนักศึกษาก่อน');
+        var query = $('member-id-input').value.trim();
+        if (!query) {
+          toast('กรอกรหัสนักศึกษา หรือชื่อ-นามสกุลก่อน');
           return;
         }
         var btn = $('btn-lookup');
         var input = $('member-id-input');
         var oldLabel = btn.textContent;
+        clearBindLookup();
         btn.disabled = true;
         input.disabled = true;
-        $('btn-bind').disabled = true;
         btn.textContent = 'กำลังตรวจสอบ…';
         try {
-          var data = await api('lookupMember', { member_id: memberId });
-          state.lookupMember = data.member;
-          state.selectedMemberId = data.member.member_id;
-          $('bind-confirm-name').textContent =
-            data.member.full_name + (data.member.nickname ? ' (' + data.member.nickname + ')' : '');
-          $('bind-confirm-id').textContent = 'รหัส ' + data.member.member_id;
-          $('bind-confirm').classList.remove('hidden');
-          $('btn-bind').disabled = false;
+          var data = await api('lookupMember', { query: query });
+          var members = data.members || (data.member ? [data.member] : []);
+          if (!members.length) {
+            throw new Error('ไม่พบรหัสนักศึกษาหรือชื่อนี้');
+          }
+          if (members.length === 1) {
+            selectBindMember(members[0]);
+          } else {
+            renderBindChoices(members);
+          }
         } catch (err) {
           clearBindLookup();
           toast(err.message || String(err));
