@@ -299,7 +299,7 @@
         <p class="text-lg font-semibold" id="home-name">—</p>
         <p class="text-sm" id="home-id" style="color:var(--muted)">—</p>
         <p class="mt-2 text-sm">ยอดอนุมัติสะสม
-          <span class="font-semibold" id="home-total" style="color:var(--gold)">0.00</span> บาท
+          <span class="font-semibold" id="home-total" style="color:var(--gold)">0.00</span> บาท<span id="home-remaining"></span>
         </p>
         <div id="plan-progress" class="hidden">
           <div class="progress-track" aria-hidden="true">
@@ -405,6 +405,23 @@
 
     function formatMoney(n) {
       return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    /** Suffix after ยอดอนุมัติสะสม: remaining vs plan_total, or ชำระครบแล้ว. Hidden when plan_total unavailable. */
+    function renderApprovedTotal(totalPaid, plan) {
+      $('home-total').textContent = formatMoney(totalPaid);
+      var remEl = $('home-remaining');
+      var planTotal = plan && Number(plan.plan_total);
+      if (!(planTotal > 0)) {
+        remEl.textContent = '';
+        return;
+      }
+      var remaining = planTotal - Number(totalPaid || 0);
+      if (remaining <= 0) {
+        remEl.textContent = ' (ชำระครบแล้ว)';
+      } else {
+        remEl.textContent = ' (คงเหลือที่ต้องชำระ ' + formatMoney(remaining) + ' บาท)';
+      }
     }
 
     function defaultDatetimeLocal() {
@@ -686,7 +703,7 @@
     function renderHome() {
       $('home-name').textContent = state.member.full_name + (state.member.nickname ? ' (' + state.member.nickname + ')' : '');
       $('home-id').textContent = 'รหัส ' + state.member.member_id;
-      $('home-total').textContent = formatMoney(state.member.total_paid);
+      renderApprovedTotal(state.member.total_paid, state.plan);
       renderPlanProgress(state.plan, state.member.total_paid);
       renderBank();
       $('transfer-dt').value = defaultDatetimeLocal();
@@ -879,12 +896,12 @@
         var data = await api('getMyTransactions', {});
         if (data.member) {
           state.member = data.member;
-          $('home-total').textContent = formatMoney(state.member.total_paid);
         }
         if (data.plan !== undefined) {
           state.plan = data.plan;
         }
         if (state.member) {
+          renderApprovedTotal(state.member.total_paid, state.plan);
           renderPlanProgress(state.plan, state.member.total_paid);
         }
         var list = data.transactions || [];
