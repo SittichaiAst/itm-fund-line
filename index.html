@@ -248,21 +248,6 @@
       line-height: 1.25;
       color: var(--cream);
     }
-    /* Soft cooperation note (satang transfer guidance) */
-    .satang-hint {
-      margin: 0;
-      padding: 0.7rem 0.85rem;
-      border-radius: 0.75rem;
-      border: 1px solid #e8c36a55;
-      background: #e8c36a14;
-      color: var(--cream);
-      font-size: 0.82rem;
-      line-height: 1.55;
-    }
-    .satang-hint strong {
-      color: var(--gold);
-      font-weight: 700;
-    }
   </style>
 </head>
 <body>
@@ -329,10 +314,6 @@
       <div class="panel space-y-2">
         <p class="font-semibold">บัญชีรับโอน</p>
         <div id="bank-lines" class="text-sm leading-relaxed" style="color:var(--muted)">—</div>
-        <p class="satang-hint" role="note">
-          ขอความร่วมมือโอนเป็นยอดที่มี<strong>เศษสตางค์</strong> เช่น <strong>300.30</strong> บาท แทน 300 บาท
-          เพื่อให้ทีมงานตรวจสอบยอดได้ง่ายขึ้น
-        </p>
         <button class="btn btn-ghost" type="button" id="btn-copy-account">คัดลอกเลขบัญชี</button>
       </div>
 
@@ -344,11 +325,7 @@
       <div id="pane-pay" class="panel space-y-3">
         <div>
           <label class="label" for="amount">ยอดเงินที่โอน (บาท)</label>
-          <input id="amount" class="input" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="เช่น 300.30" required />
-          <p class="satang-hint" style="margin-top:0.55rem" role="note">
-            ขอความร่วมมือโอนเป็นยอดที่มี<strong>เศษสตางค์</strong> เช่น <strong>300.30</strong> บาท แทน 300 บาท
-            เพื่อให้ทีมงานตรวจสอบยอดได้ง่ายขึ้น
-          </p>
+          <input id="amount" class="input" type="number" min="0.01" step="0.01" inputmode="decimal" required />
         </div>
         <div class="field">
           <label class="label" for="transfer-dt">วันและเวลาที่โอน</label>
